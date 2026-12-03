@@ -1257,9 +1257,9 @@ function generateHomePage(scuValue) {
             </div>
             
             <div class="form-group" style="margin-top: 16px;">
-                <label>GitHub优选URL（可选）</label>
-                <input type="text" id="githubUrl" placeholder="自定义订阅源地址（可选）" style="font-size: 15px;">
-                <small style="display: block; margin-top: 6px; color: #86868b; font-size: 13px;">不输入也不勾选已保存的源时，GitHub优选不产生节点</small>
+                <label>优选URL</label>
+                <input type="text" id="githubUrl" placeholder="自定义订阅源地址" style="font-size: 15px;">
+                <small style="display: block; margin-top: 6px; color: #86868b; font-size: 13px;">不输入也不勾选已保存的源时，优选URL不产生节点，当前优选域名/IP默认关闭。</small>
             </div>
             
             <div class="form-group" style="margin-top: 16px;">
