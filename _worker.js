@@ -32,8 +32,8 @@ const directDomains = [
     { domain: "xn--b6gac.eu.org" }
 ];
 
-// 默认优选IP来源URL（自维护列表: bestip.txt 于本仓库）
-const defaultIPURL = 'https://raw.githubusercontent.com/XIEBROxzz/yx-auto/main/bestip.txt';
+// 已取消默认订阅源：不输入也不勾选已保存的源时，GitHub优选不产生节点
+// 旧默认地址（备用）：https://raw.githubusercontent.com/XIEBROxzz/yx-auto/main/bestip.txt
 
 // UUID验证
 function isValidUUID(str) {
@@ -216,7 +216,8 @@ async function 请求优选API(urls, 默认端口 = '443', 超时时间 = 3000) 
 
 // 从GitHub获取优选IP（保留原有功能，同时支持优选API）
 async function fetchAndParseNewIPs(piu) {
-    const url = piu || defaultIPURL;
+    if (!piu) return [];
+    const url = piu;
     try {
         const response = await fetch(url);
         if (!response.ok) return [];
@@ -534,8 +535,8 @@ async function handleSubscriptionRequest(request, user, customDomain, piu, ipv4E
     // GitHub优选 / 优选API
     if (egi) {
         try {
-            // 检查是否是优选API URL（以https://开头）
-            if (piu && piu.toLowerCase().startsWith('https://')) {
+            // 检查是否是优选API URL（以https://开头，且不含换行；含换行走下面的多行分支）
+            if (piu && piu.toLowerCase().startsWith('https://') && !piu.includes('\n')) {
                 // 从优选API获取IP列表
                 const 优选API的IP = await 请求优选API([piu]);
                 if (优选API的IP && 优选API的IP.length > 0) {
@@ -1229,8 +1230,22 @@ function generateHomePage(scuValue) {
             
             <div class="form-group" style="margin-top: 16px;">
                 <label>GitHub优选URL（可选）</label>
-                <input type="text" id="githubUrl" placeholder="留空则使用默认地址" style="font-size: 15px;">
-                <small style="display: block; margin-top: 6px; color: #86868b; font-size: 13px;">自定义优选IP列表来源URL，留空则使用默认地址</small>
+                <input type="text" id="githubUrl" placeholder="自定义订阅源地址（可选）" style="font-size: 15px;">
+                <small style="display: block; margin-top: 6px; color: #86868b; font-size: 13px;">不输入也不勾选已保存的源时，GitHub优选不产生节点</small>
+            </div>
+            
+            <div class="form-group" style="margin-top: 16px;">
+                <label>保存的订阅源</label>
+                <div style="display: flex; gap: 8px; margin-bottom: 8px;">
+                    <input type="text" id="savedSrcName" placeholder="名称，例如：我的优选" style="flex: 1; font-size: 15px; min-width: 0;">
+                    <input type="text" id="savedSrcUrl" placeholder="订阅源地址 https://..." style="flex: 2; font-size: 15px; min-width: 0;">
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    <button type="button" class="client-btn" id="addSavedSrcBtn" onclick="addSavedSource()" style="flex: 1;">添加订阅源</button>
+                    <button type="button" class="client-btn" id="cancelEditSrcBtn" onclick="cancelEditSource()" style="flex: 1; display: none;">取消修改</button>
+                </div>
+                <div id="savedSrcList" style="margin-top: 10px;"></div>
+                <small style="display: block; margin-top: 6px; color: #86868b; font-size: 13px;">打钩的源会和上面输入的自定义地址一起生效；都不选也不输，就没有订阅源</small>
             </div>
             
             <div class="form-group" style="margin-top: 24px;">
@@ -1436,8 +1451,8 @@ function generateHomePage(scuValue) {
                 + '&epd=' + (switches.switchDomain ? 'yes' : 'no')
                 + '&epi=' + (switches.switchIP ? 'yes' : 'no')
                 + '&egi=' + (switches.switchGitHub ? 'yes' : 'no');
-            const githubUrlVal = document.getElementById('githubUrl').value.trim();
-            if (githubUrlVal) u += '&piu=' + encodeURIComponent(githubUrlVal);
+            const piuVal = collectPiu();
+            if (piuVal) u += '&piu=' + encodeURIComponent(piuVal);
             if (switches.switchVL) u += '&ev=yes';
             if (switches.switchTJ) u += '&et=yes';
             if (switches.switchVM) u += '&mess=yes';
@@ -1622,15 +1637,15 @@ function generateHomePage(scuValue) {
             const ispUnicom = document.getElementById('ispUnicom').checked;
             const ispTelecom = document.getElementById('ispTelecom').checked;
             
-            const githubUrl = document.getElementById('githubUrl').value.trim();
+            const piuVal = collectPiu();
             
             const currentUrl = new URL(window.location.href);
             const baseUrl = currentUrl.origin;
             let subscriptionUrl = \`\${baseUrl}/\${uuid}/sub?domain=\${encodeURIComponent(domain)}&epd=\${switches.switchDomain ? 'yes' : 'no'}&epi=\${switches.switchIP ? 'yes' : 'no'}&egi=\${switches.switchGitHub ? 'yes' : 'no'}\`;
             
-            // 添加GitHub优选URL
-            if (githubUrl) {
-                subscriptionUrl += \`&piu=\${encodeURIComponent(githubUrl)}\`;
+            // 添加GitHub优选URL（已保存的源 + 自定义输入）
+            if (piuVal) {
+                subscriptionUrl += \`&piu=\${encodeURIComponent(piuVal)}\`;
             }
             
             // 添加协议选择
@@ -1741,6 +1756,133 @@ function generateHomePage(scuValue) {
                 }
             }
         }
+
+        // ===== 保存的订阅源（存在本机浏览器 localStorage） =====
+        var SAVED_SRC_KEY = 'yx_saved_sources';
+        var editingSrcId = null;
+
+        function loadSavedSources() {
+            try {
+                var raw = localStorage.getItem(SAVED_SRC_KEY);
+                if (!raw) return [];
+                var arr = JSON.parse(raw);
+                return Array.isArray(arr) ? arr : [];
+            } catch (e) { return []; }
+        }
+
+        function storeSavedSources(list) {
+            try { localStorage.setItem(SAVED_SRC_KEY, JSON.stringify(list)); } catch (e) {}
+        }
+
+        function escapeHtml(s) {
+            return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function renderSavedSources() {
+            var box = document.getElementById('savedSrcList');
+            if (!box) return;
+            var list = loadSavedSources();
+            if (!list.length) {
+                box.innerHTML = '<div style="color:#86868b;font-size:13px;">还没有保存的订阅源</div>';
+                return;
+            }
+            var html = '';
+            list.forEach(function (item) {
+                html += '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eee;">'
+                    + '<input type="checkbox" ' + (item.enabled ? 'checked' : '') + ' onchange="toggleSavedSource(' + item.id + ', this.checked)" style="width:18px;height:18px;flex:none;">'
+                    + '<div style="flex:1;min-width:0;">'
+                    + '<div style="font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(item.name) + '</div>'
+                    + '<div style="font-size:12px;color:#86868b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(item.url) + '</div>'
+                    + '</div>'
+                    + '<button type="button" onclick="startEditSource(' + item.id + ')" style="border:none;background:none;color:#007aff;font-size:14px;flex:none;">编辑</button>'
+                    + '<button type="button" onclick="deleteSavedSource(' + item.id + ')" style="border:none;background:none;color:#ff3b30;font-size:14px;flex:none;">删除</button>'
+                    + '</div>';
+            });
+            box.innerHTML = html;
+        }
+
+        function addSavedSource() {
+            var nameEl = document.getElementById('savedSrcName');
+            var urlEl = document.getElementById('savedSrcUrl');
+            var name = (nameEl.value || '').trim();
+            var url = (urlEl.value || '').trim();
+            if (!name) { alert('请先输入名称'); return; }
+            if (!url) { alert('请先输入订阅源地址'); return; }
+            if (!new RegExp('^https?://', 'i').test(url)) { alert('订阅源地址要以 http:// 或 https:// 开头'); return; }
+            var list = loadSavedSources();
+            if (editingSrcId != null) {
+                for (var i = 0; i < list.length; i++) {
+                    if (list[i].id === editingSrcId) { list[i].name = name; list[i].url = url; break; }
+                }
+                editingSrcId = null;
+                document.getElementById('addSavedSrcBtn').textContent = '添加订阅源';
+                document.getElementById('cancelEditSrcBtn').style.display = 'none';
+            } else {
+                list.push({ id: Date.now(), name: name, url: url, enabled: true });
+            }
+            storeSavedSources(list);
+            nameEl.value = '';
+            urlEl.value = '';
+            renderSavedSources();
+            if (typeof renderDefaultV2Url === 'function') renderDefaultV2Url();
+        }
+
+        function startEditSource(id) {
+            var list = loadSavedSources();
+            for (var i = 0; i < list.length; i++) {
+                if (list[i].id === id) {
+                    document.getElementById('savedSrcName').value = list[i].name;
+                    document.getElementById('savedSrcUrl').value = list[i].url;
+                    editingSrcId = id;
+                    document.getElementById('addSavedSrcBtn').textContent = '保存修改';
+                    document.getElementById('cancelEditSrcBtn').style.display = 'block';
+                    document.getElementById('savedSrcName').focus();
+                    break;
+                }
+            }
+        }
+
+        function cancelEditSource() {
+            editingSrcId = null;
+            document.getElementById('savedSrcName').value = '';
+            document.getElementById('savedSrcUrl').value = '';
+            document.getElementById('addSavedSrcBtn').textContent = '添加订阅源';
+            document.getElementById('cancelEditSrcBtn').style.display = 'none';
+        }
+
+        function deleteSavedSource(id) {
+            if (!confirm('确定删除这个订阅源吗？')) return;
+            var list = loadSavedSources().filter(function (x) { return x.id !== id; });
+            storeSavedSources(list);
+            if (editingSrcId === id) cancelEditSource();
+            renderSavedSources();
+            if (typeof renderDefaultV2Url === 'function') renderDefaultV2Url();
+        }
+
+        function toggleSavedSource(id, checked) {
+            var list = loadSavedSources();
+            for (var i = 0; i < list.length; i++) {
+                if (list[i].id === id) { list[i].enabled = !!checked; break; }
+            }
+            storeSavedSources(list);
+            if (typeof renderDefaultV2Url === 'function') renderDefaultV2Url();
+        }
+
+        // 收集所有生效的订阅源地址：打钩的已保存源 + 上面输入的自定义地址
+        function collectPiu() {
+            var urls = [];
+            loadSavedSources().forEach(function (item) {
+                if (item.enabled && item.url) urls.push(item.url.trim());
+            });
+            var custom = (document.getElementById('githubUrl').value || '').trim();
+            if (custom) urls.push(custom);
+            var seen = {};
+            var out = [];
+            urls.forEach(function (u) { if (!seen[u]) { seen[u] = true; out.push(u); } });
+            return out.join(String.fromCharCode(10));
+        }
+
+        renderSavedSources();
     </script>
 </body>
 </html>`;
@@ -1830,7 +1972,7 @@ export default {
             epd = url.searchParams.get('epd') !== 'no';
             epi = url.searchParams.get('epi') !== 'no';
             egi = url.searchParams.get('egi') !== 'no';
-            const piu = url.searchParams.get('piu') || defaultIPURL;
+            const piu = url.searchParams.get('piu') || '';
             
             // 协议选择
             const evEnabled = url.searchParams.get('ev') === 'yes' || (url.searchParams.get('ev') === null && ev);
