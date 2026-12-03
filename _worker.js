@@ -1302,14 +1302,14 @@ function generateHomePage(scuValue) {
                     <div>
                         <div class="list-item-label">启用优选域名</div>
                     </div>
-                    <div class="switch active" id="switchDomain"></div>
+                    <div class="switch" id="switchDomain"></div>
                 </div>
                 
                 <div class="list-item" onclick="toggleSwitch('switchIP')">
                     <div>
                         <div class="list-item-label">启用优选IP</div>
                     </div>
-                    <div class="switch active" id="switchIP"></div>
+                    <div class="switch" id="switchIP"></div>
                 </div>
                 
                 <div class="list-item" onclick="toggleSwitch('switchGitHub')">
@@ -1387,8 +1387,8 @@ function generateHomePage(scuValue) {
     
     <script>
         let switches = {
-            switchDomain: true,
-            switchIP: true,
+            switchDomain: false,
+            switchIP: false,
             switchGitHub: true,
             switchVL: true,
             switchTJ: false,
@@ -1969,8 +1969,8 @@ export default {
             }
             
             // 从URL参数获取配置
-            epd = url.searchParams.get('epd') !== 'no';
-            epi = url.searchParams.get('epi') !== 'no';
+            epd = url.searchParams.get('epd') === 'yes';
+            epi = url.searchParams.get('epi') === 'yes';
             egi = url.searchParams.get('egi') !== 'no';
             const piu = url.searchParams.get('piu') || '';
             
