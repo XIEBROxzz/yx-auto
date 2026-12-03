@@ -1342,7 +1342,7 @@ function generateHomePage(scuValue) {
                 
                 <div class="list-item" onclick="toggleSwitch('switchGitHub')">
                     <div>
-                        <div class="list-item-label">启用GitHub优选</div>
+                        <div class="list-item-label">启用优选URL</div>
                     </div>
                     <div class="switch active" id="switchGitHub"></div>
                 </div>
