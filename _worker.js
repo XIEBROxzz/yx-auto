@@ -967,6 +967,23 @@ function generateHomePage(scuValue) {
             transform: translateX(20px);
         }
         
+        .switch.sm {
+            width: 40px;
+            height: 24px;
+            border-radius: 12px;
+        }
+        
+        .switch.sm::after {
+            top: 2px;
+            left: 2px;
+            width: 20px;
+            height: 20px;
+        }
+        
+        .switch.sm.active::after {
+            transform: translateX(16px);
+        }
+        
         .btn {
             width: 100%;
             padding: 16px;
@@ -1262,6 +1279,21 @@ function generateHomePage(scuValue) {
                 </div>
             </div>
             
+            <div style="display: flex; gap: 10px; margin-top: 16px;">
+                <div onclick="toggleSwitch('switchDomain')" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; background: rgba(142,142,147,0.08); border-radius: 10px; cursor: pointer;">
+                    <span style="font-size: 13px; color: #1d1d1f;">启用优选域名</span>
+                    <div class="switch sm" id="switchDomain"></div>
+                </div>
+                <div onclick="toggleSwitch('switchIP')" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; background: rgba(142,142,147,0.08); border-radius: 10px; cursor: pointer;">
+                    <span style="font-size: 13px; color: #1d1d1f;">启用优选IP</span>
+                    <div class="switch sm" id="switchIP"></div>
+                </div>
+                <div onclick="toggleSwitch('switchGitHub')" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; background: rgba(142,142,147,0.08); border-radius: 10px; cursor: pointer;">
+                    <span style="font-size: 13px; color: #1d1d1f;">启用优选URL</span>
+                    <div class="switch sm active" id="switchGitHub"></div>
+                </div>
+            </div>
+            
             <div class="form-group" style="margin-top: 16px;">
                 <label>优选URL</label>
                 <input type="text" id="githubUrl" placeholder="自定义订阅源地址" style="font-size: 15px;">
@@ -1332,27 +1364,6 @@ function generateHomePage(scuValue) {
                     </div>
                     <small style="display: block; margin-top: 6px; color: #86868b; font-size: 13px;">粘贴节点链接后按链接协议自动切换，一般无需手动改</small>
                 </div>
-                <div class="list-item" onclick="toggleSwitch('switchDomain')">
-                    <div>
-                        <div class="list-item-label">启用优选域名</div>
-                    </div>
-                    <div class="switch" id="switchDomain"></div>
-                </div>
-                
-                <div class="list-item" onclick="toggleSwitch('switchIP')">
-                    <div>
-                        <div class="list-item-label">启用优选IP</div>
-                    </div>
-                    <div class="switch" id="switchIP"></div>
-                </div>
-                
-                <div class="list-item" onclick="toggleSwitch('switchGitHub')">
-                    <div>
-                        <div class="list-item-label">启用优选URL</div>
-                    </div>
-                    <div class="switch active" id="switchGitHub"></div>
-                </div>
-                
                 <div class="form-group">
                     <label>IP版本选择</label>
                     <div style="display: flex; gap: 16px; margin-top: 8px;">
