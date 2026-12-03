@@ -207,15 +207,29 @@ async function 请求优选API(urls, 默认端口 = '443', 超时时间 = 3000) 
                 lines.forEach(line => {
                     const hashIndex = line.indexOf('#');
                     const [hostPart, remark] = hashIndex > -1 ? [line.substring(0, hashIndex), line.substring(hashIndex)] : [line, ''];
+                    // 不带括号的 IPv6 统一加括号（下游正则只认括号 IPv6）；IPv4/域名只有一个冒号（端口分隔符），不动
+                    let host = hostPart;
+                    if (!host.startsWith('[') && host.includes(':')) {
+                        const colonIndex = host.lastIndexOf(':');
+                        const afterColon = colonIndex > -1 ? host.substring(colonIndex + 1) : '';
+                        const ipPart = colonIndex > -1 ? host.substring(0, colonIndex) : host;
+                        if (colonIndex > -1 && /^\d+$/.test(afterColon) && ipPart.includes(':')) {
+                            // 有端口，且端口前的 IP 段里还有冒号 → 是 IPv6:端口
+                            host = `[${ipPart}]:${afterColon}`;
+                        } else if (!/^\d+$/.test(afterColon) && host.includes(':')) {
+                            // 没端口，整段含冒号 → 是裸 IPv6
+                            host = `[${host}]`;
+                        }
+                    }
                     let hasPort = false;
-                    if (hostPart.startsWith('[')) {
-                        hasPort = /\]:(\d+)$/.test(hostPart);
+                    if (host.startsWith('[')) {
+                        hasPort = /\]:(\d+)$/.test(host);
                     } else {
-                        const colonIndex = hostPart.lastIndexOf(':');
-                        hasPort = colonIndex > -1 && /^\d+$/.test(hostPart.substring(colonIndex + 1));
+                        const colonIndex = host.lastIndexOf(':');
+                        hasPort = colonIndex > -1 && /^\d+$/.test(host.substring(colonIndex + 1));
                     }
                     const port = new URL(url).searchParams.get('port') || 默认端口;
-                    results.add(hasPort ? line : `${hostPart}:${port}${remark}`);
+                    results.add(hasPort ? `${host}${remark}` : `${host}:${port}${remark}`);
                 });
             } else {
                 const headers = lines[0].split(',').map(h => h.trim());
@@ -258,7 +272,7 @@ async function fetchAndParseNewIPs(piu) {
         const text = await response.text();
         const results = [];
         const lines = text.trim().replace(/\r/g, "").split('\n');
-        const regex = /^([^:]+):(\d+)#(.*)$/;
+        const regex = /^(.*):(\d+)#(.*)$/; // 贪婪匹配：IP 里可以含冒号（IPv6），取最后一个冒号后的端口
 
         for (const line of lines) {
             const trimmedLine = line.trim();
@@ -501,18 +515,21 @@ function generateLinksFromNewIPs(list, user, workerDomain, customPath = '/', ech
     list.forEach(item => {
         const nodeName = item.name.replace(/\s/g, '_');
         const port = item.port;
+        // IPv6 地址放 URL 里必须加方括号，否则分不清 IP 和端口；已带括号的不重复加
+        let safeIP = item.ip;
+        if (safeIP.includes(':') && !safeIP.startsWith('[')) safeIP = `[${safeIP}]`;
         
         if (CF_HTTPS_PORTS.includes(port)) {
             const wsNodeName = `${nodeName}-${port}-WS-TLS`;
-            const link = `${proto}://${user}@${item.ip}:${port}?encryption=none&security=tls&sni=${workerDomain}&fp=chrome&type=ws&host=${workerDomain}&path=${wsPath}${echSuffix}#${encodeURIComponent(wsNodeName)}`;
+            const link = `${proto}://${user}@${safeIP}:${port}?encryption=none&security=tls&sni=${workerDomain}&fp=chrome&type=ws&host=${workerDomain}&path=${wsPath}${echSuffix}#${encodeURIComponent(wsNodeName)}`;
             links.push(link);
         } else if (CF_HTTP_PORTS.includes(port)) {
             const wsNodeName = `${nodeName}-${port}-WS`;
-            const link = `${proto}://${user}@${item.ip}:${port}?encryption=none&security=none&type=ws&host=${workerDomain}&path=${wsPath}#${encodeURIComponent(wsNodeName)}`;
+            const link = `${proto}://${user}@${safeIP}:${port}?encryption=none&security=none&type=ws&host=${workerDomain}&path=${wsPath}#${encodeURIComponent(wsNodeName)}`;
             links.push(link);
         } else {
             const wsNodeName = `${nodeName}-${port}-WS-TLS`;
-            const link = `${proto}://${user}@${item.ip}:${port}?encryption=none&security=tls&sni=${workerDomain}&fp=chrome&type=ws&host=${workerDomain}&path=${wsPath}${echSuffix}#${encodeURIComponent(wsNodeName)}`;
+            const link = `${proto}://${user}@${safeIP}:${port}?encryption=none&security=tls&sni=${workerDomain}&fp=chrome&type=ws&host=${workerDomain}&path=${wsPath}${echSuffix}#${encodeURIComponent(wsNodeName)}`;
             links.push(link);
         }
     });
@@ -1301,7 +1318,7 @@ function generateHomePage(scuValue) {
             </div>
             
             <div class="form-group" style="margin-top: 16px;">
-                <label>保存的订阅源（仅保存在本机浏览器）</label>
+                <label>保存的订阅源（保存在服务器，手机/电脑共用）</label>
                 <div style="display: flex; gap: 8px; margin-bottom: 8px;">
                     <input type="text" id="savedSrcName" placeholder="名称，例如：我的优选" style="flex: 1; font-size: 15px; min-width: 0;">
                     <input type="text" id="savedSrcUrl" placeholder="订阅源地址 https://..." style="flex: 2; font-size: 15px; min-width: 0;">
@@ -1456,7 +1473,35 @@ function generateHomePage(scuValue) {
                     if (tlsEl) tlsEl.classList.add('active');
                 }
             }
+            // 三个优选开关的状态存服务器，下次打开还在
+            if (id === 'switchDomain' || id === 'switchIP' || id === 'switchGitHub') saveSwitchesToServer();
             if (typeof renderDefaultV2Url === 'function') renderDefaultV2Url();
+        }
+
+        // 三个优选开关存服务器（KV），手机/电脑共用
+        function saveSwitchesToServer() {
+            try {
+                fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ domain: !!switches.switchDomain, ip: !!switches.switchIP, github: !!switches.switchGitHub }) }).catch(function () {});
+            } catch (e) {}
+        }
+
+        // 打开页面时从服务器恢复三个优选开关
+        function loadSwitchesFromServer() {
+            try {
+                fetch('/api/settings').then(function (r) { return r.json(); }).then(function (j) {
+                    if (!j || !j.ok || !j.settings) return;
+                    var s = j.settings;
+                    var map = { switchDomain: !!s.domain, switchIP: !!s.ip, switchGitHub: s.github !== false };
+                    Object.keys(map).forEach(function (id) {
+                        if (switches[id] !== map[id]) {
+                            switches[id] = map[id];
+                            var el = document.getElementById(id);
+                            if (el) { if (map[id]) el.classList.add('active'); else el.classList.remove('active'); }
+                        }
+                    });
+                    if (typeof renderDefaultV2Url === 'function') renderDefaultV2Url();
+                }).catch(function () {});
+            } catch (e) {}
         }
         
         // ===== 布局折叠控制 =====
@@ -1818,6 +1863,25 @@ function generateHomePage(scuValue) {
 
         function storeSavedSources(list) {
             try { localStorage.setItem(SAVED_SRC_KEY, JSON.stringify(list)); } catch (e) {}
+            // 同步到服务器 KV（手机/电脑共用，勾选状态一起存）；失败也不影响本地使用
+            try { fetch('/api/sources', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sources: list }) }).catch(function () {}); } catch (e) {}
+        }
+
+        // 打开页面时从服务器拉一份：服务器有就用服务器的；服务器空但本地有，就把本地的推上去
+        function loadSavedSourcesFromServer() {
+            try {
+                fetch('/api/sources').then(function (r) { return r.json(); }).then(function (j) {
+                    if (!j || !j.ok || !Array.isArray(j.sources)) return;
+                    if (j.sources.length > 0) {
+                        try { localStorage.setItem(SAVED_SRC_KEY, JSON.stringify(j.sources)); } catch (e) {}
+                        renderSavedSources();
+                        if (typeof renderDefaultV2Url === 'function') renderDefaultV2Url();
+                    } else {
+                        var local = loadSavedSources();
+                        if (local.length > 0) storeSavedSources(local);
+                    }
+                }).catch(function () {});
+            } catch (e) {}
         }
 
         function escapeHtml(s) {
@@ -1940,6 +2004,8 @@ function generateHomePage(scuValue) {
         }
 
         renderSavedSources();
+        loadSavedSourcesFromServer();
+        loadSwitchesFromServer();
     </script>
 </body>
 </html>`;
@@ -2015,6 +2081,56 @@ export default {
             }
         }
         
+        // 保存的订阅源（存 Cloudflare KV，手机/电脑共用；勾选状态一起存）
+        // GET /api/sources → {sources:[{id,name,url,enabled}]}；POST /api/sources {sources:[...]} → 整体覆盖保存
+        if (path === '/api/sources') {
+            const json = (obj, status) => new Response(JSON.stringify(obj), { status: status || 200, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' } });
+            if (request.method === 'OPTIONS') return new Response(null, { headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' } });
+            const kv = env && env.YX_AUTO_KV;
+            if (!kv) return json({ ok: false, error: 'KV 未绑定' }, 500);
+            if (request.method === 'GET') {
+                const raw = await kv.get('sources');
+                let list = [];
+                try { list = raw ? JSON.parse(raw) : []; } catch (e) { list = []; }
+                if (!Array.isArray(list)) list = [];
+                return json({ ok: true, sources: list });
+            }
+            if (request.method === 'POST') {
+                let body = null;
+                try { body = await request.json(); } catch (e) { return json({ ok: false, error: 'JSON 解析失败' }, 400); }
+                const list = Array.isArray(body) ? body : body.sources;
+                if (!Array.isArray(list)) return json({ ok: false, error: 'sources 须是数组' }, 400);
+                const clean = list.filter(function (x) { return x && x.url; }).map(function (x) {
+                    return { id: x.id || Date.now(), name: String(x.name || x.url), url: String(x.url), enabled: x.enabled !== false };
+                }).slice(0, 100);
+                await kv.put('sources', JSON.stringify(clean));
+                return json({ ok: true, count: clean.length });
+            }
+            return json({ ok: false, error: 'method 不支持' }, 405);
+        }
+
+        // 三个优选开关的状态（存 KV，手机/电脑共用；下次打开还在）
+        // GET /api/settings → {domain,ip,github}；POST /api/settings {domain,ip,github} → 保存
+        if (path === '/api/settings') {
+            const json = (obj, status) => new Response(JSON.stringify(obj), { status: status || 200, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' } });
+            if (request.method === 'OPTIONS') return new Response(null, { headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' } });
+            const kv = env && env.YX_AUTO_KV;
+            if (!kv) return json({ ok: false, error: 'KV 未绑定' }, 500);
+            if (request.method === 'GET') {
+                let s = { domain: false, ip: false, github: true };
+                try { const raw = await kv.get('settings'); if (raw) { const p = JSON.parse(raw); if (p && typeof p === 'object') s = { domain: !!p.domain, ip: !!p.ip, github: p.github !== false }; } } catch (e) {}
+                return json({ ok: true, settings: s });
+            }
+            if (request.method === 'POST') {
+                let body = null;
+                try { body = await request.json(); } catch (e) { return json({ ok: false, error: 'JSON 解析失败' }, 400); }
+                const s = { domain: !!body.domain, ip: !!body.ip, github: body.github !== false };
+                await kv.put('settings', JSON.stringify(s));
+                return json({ ok: true });
+            }
+            return json({ ok: false, error: 'method 不支持' }, 405);
+        }
+
         // 订阅请求格式: /{UUID或Password}/sub?domain=xxx&epd=yes&epi=yes&egi=yes
         const pathMatch = path.match(/^\/([^\/]+)\/sub$/);
         if (pathMatch) {

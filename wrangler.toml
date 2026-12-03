@@ -1,0 +1,5 @@
+name = "yx-auto"
+
+[[kv_namespaces]]
+binding = "YX_AUTO_KV"
+id = "0193f079ef904355bea075b340154802"
