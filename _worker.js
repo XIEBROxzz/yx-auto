@@ -1280,16 +1280,16 @@ function generateHomePage(scuValue) {
             </div>
             
             <div style="display: flex; gap: 10px; margin-top: 16px;">
-                <div onclick="toggleSwitch('switchDomain')" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; background: rgba(142,142,147,0.08); border-radius: 10px; cursor: pointer;">
-                    <span style="font-size: 13px; color: #1d1d1f;">启用优选域名</span>
+                <div onclick="toggleSwitch('switchDomain')" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 10px 4px; background: rgba(142,142,147,0.08); border-radius: 10px; cursor: pointer;">
+                    <span style="font-size: 13px; color: #1d1d1f; white-space: nowrap;">优选域名</span>
                     <div class="switch sm" id="switchDomain"></div>
                 </div>
-                <div onclick="toggleSwitch('switchIP')" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; background: rgba(142,142,147,0.08); border-radius: 10px; cursor: pointer;">
-                    <span style="font-size: 13px; color: #1d1d1f;">启用优选IP</span>
+                <div onclick="toggleSwitch('switchIP')" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 10px 4px; background: rgba(142,142,147,0.08); border-radius: 10px; cursor: pointer;">
+                    <span style="font-size: 13px; color: #1d1d1f; white-space: nowrap;">优选IP</span>
                     <div class="switch sm" id="switchIP"></div>
                 </div>
-                <div onclick="toggleSwitch('switchGitHub')" style="flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; background: rgba(142,142,147,0.08); border-radius: 10px; cursor: pointer;">
-                    <span style="font-size: 13px; color: #1d1d1f;">启用优选URL</span>
+                <div onclick="toggleSwitch('switchGitHub')" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 10px 4px; background: rgba(142,142,147,0.08); border-radius: 10px; cursor: pointer;">
+                    <span style="font-size: 13px; color: #1d1d1f; white-space: nowrap;">优选URL</span>
                     <div class="switch sm active" id="switchGitHub"></div>
                 </div>
             </div>
