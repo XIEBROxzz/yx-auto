@@ -115,23 +115,23 @@ async function fetchDynamicIPs(ipv4Enabled = true, ipv6Enabled = true, ispMobile
 
             const group = groups[groupKey];
             const info = group && Array.isArray(group.info) ? group.info : [];
-            let index = 0;
-            let fastCount = 0;
             const groupAll = [];
             for (const entry of info) {
                 const ip = String(entry && entry.ip || '').trim();
                 if (!ip) continue;
+                // uouin 每个 IP 都带 speed（如 60.21mb/s），能按速度排
                 const speedNum = parseFloat(String(entry.speed || '').replace(/[^0-9.]/g, ''));
                 groupAll.push({ ip: ip, speed: isNaN(speedNum) ? 0 : speedNum });
-                // 只保留速度 >= 10mb/s 的 IP（和 cf-you-xuan 同一标准）；uouin 返回的列表里大半是 0.3~0.5mb/s 的死 IP，不过滤全是死的
-                if (!isNaN(speedNum) && speedNum < 10) continue;
-                index++;
-                fastCount++;
-                // 接口不返回机房信息，用序号占位避免同线路节点重名
-                results.push({ isp: isp, ip: ip, colo: String(index).padStart(2, '0') });
             }
-            // 兜底：晚上高峰期全组都 <10mb/s 时，取该组最快的 3 个，总比一个节点都没有强
-            if (fastCount === 0 && groupAll.length > 0) {
+            // 雨露均沾：每组只留速度 >= 10mb/s 的（和 cf-you-xuan 同一标准），按速度从快到慢排，最多取前 5 个
+            const fast = groupAll.filter(function (e) { return e.speed >= 10; }).sort(function (a, b) { return b.speed - a.speed; }).slice(0, 5);
+            if (fast.length > 0) {
+                fast.forEach(function (e, i) {
+                    // 接口不返回机房信息，用速度排名占位避免同线路节点重名（01 最快）
+                    results.push({ isp: isp, ip: e.ip, colo: String(i + 1).padStart(2, '0') });
+                });
+            } else if (groupAll.length > 0) {
+                // 兜底：晚上高峰期全组都 <10mb/s 时，取该组最快的 3 个，总比一个节点都没有强
                 groupAll.sort(function (a, b) { return b.speed - a.speed; });
                 groupAll.slice(0, 3).forEach(function (e, i) {
                     results.push({ isp: isp, ip: e.ip, colo: String(i + 1).padStart(2, '0') });
