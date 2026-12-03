@@ -119,6 +119,9 @@ async function fetchDynamicIPs(ipv4Enabled = true, ipv6Enabled = true, ispMobile
             for (const entry of info) {
                 const ip = String(entry && entry.ip || '').trim();
                 if (!ip) continue;
+                // 只保留速度 >= 10mb/s 的 IP（和 cf-you-xuan 同一标准）；uouin 返回的列表里大半是 0.3~0.5mb/s 的死 IP，不过滤全是死的
+                const speedNum = parseFloat(String(entry.speed || '').replace(/[^0-9.]/g, ''));
+                if (!isNaN(speedNum) && speedNum < 10) continue;
                 index++;
                 // 接口不返回机房信息，用序号占位避免同线路节点重名
                 results.push({ isp: isp, ip: ip, colo: String(index).padStart(2, '0') });
