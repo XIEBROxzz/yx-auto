@@ -123,20 +123,12 @@ async function fetchDynamicIPs(ipv4Enabled = true, ipv6Enabled = true, ispMobile
                 const speedNum = parseFloat(String(entry.speed || '').replace(/[^0-9.]/g, ''));
                 groupAll.push({ ip: ip, speed: isNaN(speedNum) ? 0 : speedNum });
             }
-            // 雨露均沾：每组只留速度 >= 10mb/s 的（和 cf-you-xuan 同一标准），按速度从快到慢排，最多取前 5 个
-            const fast = groupAll.filter(function (e) { return e.speed >= 10; }).sort(function (a, b) { return b.speed - a.speed; }).slice(0, 5);
-            if (fast.length > 0) {
-                fast.forEach(function (e, i) {
-                    // 接口不返回机房信息，用速度排名占位避免同线路节点重名（01 最快）
-                    results.push({ isp: isp, ip: e.ip, colo: String(i + 1).padStart(2, '0') });
-                });
-            } else if (groupAll.length > 0) {
-                // 兜底：晚上高峰期全组都 <10mb/s 时，取该组最快的 3 个，总比一个节点都没有强
-                groupAll.sort(function (a, b) { return b.speed - a.speed; });
-                groupAll.slice(0, 3).forEach(function (e, i) {
-                    results.push({ isp: isp, ip: e.ip, colo: String(i + 1).padStart(2, '0') });
-                });
-            }
+            // 矮个子拔将军：不设速度下限，每组按速度从快到慢排，直接取前 5 个（01 最快）
+            groupAll.sort(function (a, b) { return b.speed - a.speed; });
+            groupAll.slice(0, 5).forEach(function (e, i) {
+                // 接口不返回机房信息，用速度排名占位避免同线路节点重名
+                results.push({ isp: isp, ip: e.ip, colo: String(i + 1).padStart(2, '0') });
+            });
         }
         return results;
     } catch (e) {
