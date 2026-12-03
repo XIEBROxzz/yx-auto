@@ -1817,7 +1817,7 @@ function generateHomePage(scuValue) {
             var html = '';
             list.forEach(function (item) {
                 html += '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eee;">'
-                    + '<input type="checkbox" ' + (item.enabled ? 'checked' : '') + ' onchange="toggleSavedSource(' + item.id + ', this.checked)" style="width:18px;height:18px;flex:none;accent-color:#5b5bd6;">'
+                    + '<span onclick="toggleSavedSourceBox(' + item.id + ')" style="width:22px;height:22px;flex:none;border-radius:6px;border:2px solid ' + (item.enabled ? '#5b5bd6' : '#c7c7cc') + ';background:' + (item.enabled ? '#5b5bd6' : '#fff') + ';color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:15px;line-height:1;cursor:pointer;user-select:none;-webkit-user-select:none;">' + (item.enabled ? '✓' : '') + '</span>'
                     + '<div style="flex:1;min-width:0;">'
                     + '<div style="font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(item.name) + '</div>'
                     + '<div style="font-size:12px;color:#86868b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(item.url) + '</div>'
@@ -1893,6 +1893,17 @@ function generateHomePage(scuValue) {
                 if (list[i].id === id) { list[i].enabled = !!checked; break; }
             }
             storeSavedSources(list);
+            if (typeof renderDefaultV2Url === 'function') renderDefaultV2Url();
+        }
+
+        // 自定义打钩（原生 checkbox 在手机上勾选状态看不清，改用色块 + 白钩）
+        function toggleSavedSourceBox(id) {
+            var list = loadSavedSources();
+            for (var i = 0; i < list.length; i++) {
+                if (list[i].id === id) { list[i].enabled = !list[i].enabled; break; }
+            }
+            storeSavedSources(list);
+            renderSavedSources();
             if (typeof renderDefaultV2Url === 'function') renderDefaultV2Url();
         }
 
