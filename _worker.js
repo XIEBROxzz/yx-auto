@@ -1263,7 +1263,7 @@ function generateHomePage(scuValue) {
             </div>
             
             <div class="form-group" style="margin-top: 16px;">
-                <label>保存的订阅源</label>
+                <label>保存的订阅源（仅保存在本机浏览器）</label>
                 <div style="display: flex; gap: 8px; margin-bottom: 8px;">
                     <input type="text" id="savedSrcName" placeholder="名称，例如：我的优选" style="flex: 1; font-size: 15px; min-width: 0;">
                     <input type="text" id="savedSrcUrl" placeholder="订阅源地址 https://..." style="flex: 2; font-size: 15px; min-width: 0;">
