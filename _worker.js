@@ -53,6 +53,8 @@ async function md5Hex(text) {
 }
 
 // 获取动态IP列表（支持IPv4/IPv6和运营商筛选）
+// uouin 签名（2026-12-02 破解验证通过）：key = md5(md5(SALT_A) + SALT_B + md5(scriptId) + timeMs)
+// 旧盐（DdlTxtN0sUOu / 70cloudflareapikey）已失效，API 返回 code -1「密钥错误」，所以优选IP一直出不了节点
 async function fetchDynamicIPs(ipv4Enabled = true, ipv6Enabled = true, ispMobile = true, ispUnicom = true, ispTelecom = true) {
     const ispNames = {
         ctcc: '电信',
@@ -62,15 +64,41 @@ async function fetchDynamicIPs(ipv4Enabled = true, ipv6Enabled = true, ispMobile
         ipv6: 'IPv6'
     };
 
-    try {
+    const SALT_A = 'xj3jxQT5ux4cqapDGIP3nQg6BoH3QzTL';
+    const SALT_B = 'IAGvmXaAqAppIw6RwjDct9o3rW4KwPjw';
+    const UOUIN_BASE = 'https://api.uouin.com';
+    const DEFAULT_SCRIPT_ID = 'x64vpYRKglsGquoE';
+
+    async function fetchUouin(scriptId) {
         const time = String(Date.now());
-        const inner = await md5Hex(atob('RGRsVHh0TjBzVU91'));
-        const key = await md5Hex(inner + atob('NzBjbG91ZGZsYXJlYXBpa2V5') + time);
-        const response = await fetch(`${atob('aHR0cHM6Ly9hcGkudW91aW4uY29tL2luZGV4LnBocC9pbmRleC9DbG91ZGZsYXJl')}?key=${key}&time=${time}`, {
+        const key = await md5Hex(await md5Hex(SALT_A) + SALT_B + await md5Hex(scriptId) + time);
+        const response = await fetch(UOUIN_BASE + '/index.php/index/Cloudflare?key=' + key + '&time=' + time, {
             headers: { 'User-Agent': 'Mozilla/5.0' }
         });
-        if (!response.ok) return [];
-        const data = await response.json();
+        if (!response.ok) return null;
+        return await response.json();
+    }
+
+    async function fetchFreshScriptId() {
+        try {
+            const res = await fetch(UOUIN_BASE + '/cloudflare.html', { headers: { 'User-Agent': 'Mozilla/5.0' } });
+            const html = await res.text();
+            const m = html.match(/cloudflare\.js\?id=([A-Za-z0-9]+)/);
+            return m ? m[1] : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    try {
+        let data = await fetchUouin(DEFAULT_SCRIPT_ID);
+        // 签名失效（code -1）时，重新抓页面拿最新 script id 再试一次
+        if (!data || data.code === -1) {
+            const freshId = await fetchFreshScriptId();
+            if (freshId && freshId !== DEFAULT_SCRIPT_ID) {
+                data = await fetchUouin(freshId);
+            }
+        }
         const groups = data && data.data;
         if (!groups) return [];
 
