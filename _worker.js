@@ -1817,7 +1817,7 @@ function generateHomePage(scuValue) {
             var html = '';
             list.forEach(function (item) {
                 html += '<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eee;">'
-                    + '<input type="checkbox" ' + (item.enabled ? 'checked' : '') + ' onchange="toggleSavedSource(' + item.id + ', this.checked)" style="width:18px;height:18px;flex:none;">'
+                    + '<input type="checkbox" ' + (item.enabled ? 'checked' : '') + ' onchange="toggleSavedSource(' + item.id + ', this.checked)" style="width:18px;height:18px;flex:none;accent-color:#5b5bd6;">'
                     + '<div style="flex:1;min-width:0;">'
                     + '<div style="font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(item.name) + '</div>'
                     + '<div style="font-size:12px;color:#86868b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escapeHtml(item.url) + '</div>'
