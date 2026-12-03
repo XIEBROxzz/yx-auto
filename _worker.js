@@ -1377,6 +1377,7 @@ function generateHomePage(scuValue) {
                             <span>电信</span>
                         </label>
                     </div>
+                    <small style="display: block; margin-top: 6px; color: #86868b; font-size: 13px;">IP版本和运营商选择只影响「启用优选IP」，不影响优选域名和优选URL</small>
                 </div>
                 
                 <div class="list-item" onclick="toggleSwitch('switchTLS')" style="margin-top: 8px;">
